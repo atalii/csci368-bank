@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools >= 77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "csci368-project-auster"
+dependencies = [ "cryptography" ]
+version = "0.1.0"
+
+[project.scripts]
+bank = "bin.bank:main"
+atm = "bin.atm:atm"

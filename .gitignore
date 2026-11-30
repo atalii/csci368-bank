@@ -1,0 +1,7 @@
+/.venv
+/.pytest_cache
+/.ruff_cache
+__pycache__/
+bank.auth
+/src/csci368_project_auster.egg-info
+*.card
