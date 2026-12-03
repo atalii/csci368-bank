@@ -1,10 +1,13 @@
+import collections
+import json
 import socket
+import copy
 from sys import stderr
 from ssl import CERT_REQUIRED, PROTOCOL_TLS_SERVER, SSLContext, SSLSocket
 import tempfile
 from pathlib import Path
 import traceback
-from typing import Callable, Optional
+from typing import Optional, Tuple
 
 from bank import rpc
 from bank.money import Money
@@ -26,31 +29,46 @@ class AuthToken:
 
 
 class DB:
-    _vals: dict[int, Money] = {}
+    Entry = collections.namedtuple("Entry", ["name", "balance"])
+    _vals: dict[int, Entry] = {}
 
-    def lookup(self, tok: AuthToken) -> Optional[Money]:
-        return self._vals.get(tok.id)
+    def lookup_balance(self, tok: AuthToken) -> Optional[Tuple[Money, str]]:
+        match self._vals.get(tok.id):
+            case None:
+                return None
+            case v:
+                return (v.balance, v.name)
 
-    def open(self, sn: int, amt: Money):
+    def lookup_name(self, tok: AuthToken) -> Optional[str]:
+        match self._vals.get(tok.id):
+            case None:
+                return None
+            case v:
+                return v[0]
+
+    def open(self, sn: int, name: str, amt: Money):
         if sn in self._vals:
             return False
 
-        self._vals[sn] = amt
+        self._vals[sn] = self.Entry(name=name, balance=amt)
         return True
 
-    def deposit(self, tok: AuthToken, amt: Money):
+    def deposit(self, tok: AuthToken, amt: Money) -> str:
         sn = tok.id
         if sn not in self._vals:
             raise KeyError("Unknown account.")
 
-        self._vals[sn] += amt
+        self._vals[sn] = copy.replace(self._vals[sn], balance=self._vals[sn].balance + amt)
+        return self._vals[sn].name
 
-    def withdraw(self, tok: AuthToken, amt: Money):
+    def withdraw(self, tok: AuthToken, amt: Money) -> str:
         sn = tok.id
         if sn not in self._vals:
             raise KeyError("Unknown account.")
 
-        self._vals[sn] = self._vals[sn].checked_sub(amt)
+        old_balance = self._vals[sn].balance
+        self._vals[sn] = copy.replace(self._vals[sn], balance=old_balance.checked_sub(amt))
+        return self._vals[sn].name
 
 
 class BankServer:
@@ -103,23 +121,24 @@ class BankServer:
         except Exception as e:
             traceback.print_exception(e)
 
-        print("closing conn")
-
     def new_fn(self):
-        def new(*, amt: str):
+        def new(*, amt: str, account: str):
             key, cert = self._ca.new_cert()
-            if self._db.open(cert.serial_number, Money(amt)):
+            if self._db.open(cert.serial_number, account, Money(amt)):
+                print(json.dumps({"account": account, "initial_balance": Money(amt).evil_as_float()}))
                 return {"bundle": util.bundle_private(key, cert)}
             else:
                 raise ValueError("Account already exists.")
+
 
         return new
 
     def display_fn(self):
         def display(*, card: str):
             auth = self.check_auth(card)
-            match self._db.lookup(auth):
-                case Money() as v:
+            match self._db.lookup_balance(auth):
+                case v, acc:
+                    print(json.dumps({"account": acc, "balance": v.evil_as_float()}))
                     return {"amt": v.evil_as_float()}
                 case None:
                     raise ValueError("No such account.")
@@ -130,7 +149,8 @@ class BankServer:
         def deposit(*, card: str, amt: str):
             amtm = Money(amt)
             auth = self.check_auth(card)
-            self._db.deposit(auth, amtm)
+            acc = self._db.deposit(auth, amtm)
+            print(json.dumps({"account": acc, "deposit": Money(amt).evil_as_float()}))
 
         return deposit
 
@@ -138,7 +158,8 @@ class BankServer:
         def withdraw(*, card: str, amt: str):
             amtm = Money(amt)
             auth = self.check_auth(card)
-            self._db.withdraw(auth, amtm)
+            acc = self._db.withdraw(auth, amtm)
+            print(json.dumps({"account": acc, "deposit": Money(amt).evil_as_float()}))
 
         return withdraw
 

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import socket
 import ssl
@@ -30,17 +31,20 @@ class Conn:
 
 
 class New:
-    def __init__(self, amt: str):
+    def __init__(self, amt: str, account: str):
         self._amt = amt
+        self._account = account
 
     def __call__(self, conn: ssl.SSLSocket, paths: Paths):
         cf = conn.makefile(mode="rw", newline="\n", encoding="utf-8")
-        v = rpc.call(cf, rpc.prepare("new", amt=self._amt))
+        v = rpc.call(cf, rpc.prepare("new", amt=self._amt, account=self._account))
         if "bundle" not in v:
             raise ValueError("Malformed server response")
 
         with open(paths.card_file, "w") as f:
             f.write(v["bundle"])
+
+        return {"account": self._account, "initial_balance": Money(self._amt).evil_as_float()}
 
 
 def get_cert(p: Path):
@@ -56,27 +60,29 @@ def get_cert(p: Path):
 class Deposit:
     amt: Money
 
-    def __init__(self, amt: str):
+    def __init__(self, amt: str, acc: str):
         self.amt = Money(amt)
+        self.acc = acc
 
     def __call__(self, conn: ssl.SSLSocket, paths: Paths):
         card = get_cert(paths.card_file)
         cf = conn.makefile(mode="rw", newline="\n", encoding="utf-8")
-        v = rpc.call(cf, rpc.prepare("deposit", card=card, amt=str(self.amt)))
-        print(v)
+        rpc.call(cf, rpc.prepare("deposit", card=card, amt=str(self.amt)))
+        return {"account": self.acc, "deposit": self.amt.evil_as_float()}
 
 
 class Withdraw:
     amt: Money
 
-    def __init__(self, amt: str):
+    def __init__(self, amt: str, acc: str):
         self.amt = Money(amt)
+        self.acc = acc
 
     def __call__(self, conn: ssl.SSLSocket, paths: Paths):
         card = get_cert(paths.card_file)
         cf = conn.makefile(mode="rw", newline="\n", encoding="utf-8")
-        v = rpc.call(cf, rpc.prepare("withdraw", card=card, amt=str(self.amt)))
-        print(v)
+        rpc.call(cf, rpc.prepare("withdraw", card=card, amt=str(self.amt)))
+        return {"account": self.acc, "withdraw": self.amt.evil_as_float()}
 
 
 class Display:
@@ -84,4 +90,4 @@ class Display:
         card = get_cert(paths.card_file)
         cf = conn.makefile(mode="rw", newline="\n", encoding="utf-8")
         v = rpc.call(cf, rpc.prepare("display", card=card))
-        print(v)
+        return v

@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+import random
 from dataclasses import dataclass
 import json
 import inspect
@@ -22,8 +23,7 @@ def prepare(f: str, **kwargs) -> RemoteProcedure:
 
 
 def send(f: IO, obj: Any):
-    # TODO: add a random padding attribute the object so that length of request
-    # can't leak info about what the request was.
+    obj["dont_leak_message_type_from_length"] = "A" * random.randint(1024, 1024 * 32)
     json.dump(obj, f)
     f.write("\n")
     f.flush()
@@ -70,6 +70,8 @@ def ret(f: IO, handlers: dict[str, Callable]):
         typecheck(sig, obj["args"])
         vals = cmd(**obj["args"])
         send(f, ok_msg(obj["name"], vals))
+        return vals
+
     except Exception as e:
         send(f, err_msg(obj["name"], {"msg": str(e)}))
         raise e

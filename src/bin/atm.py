@@ -97,11 +97,11 @@ def atm_inner(ns: argparse.Namespace):
     plan = ATMPlanner(card_file, ns.auth_file)
     match action:
         case "new":
-            plan.plan_new(ns.new)
+            plan.plan_new(ns.new, ns.account)
         case "deposit":
-            plan.plan_deposit(ns.deposit)
+            plan.plan_deposit(ns.deposit, ns.account)
         case "withdraw":
-            plan.plan_withdraw(ns.withdraw)
+            plan.plan_withdraw(ns.withdraw, ns.account)
         case "display":
             plan.plan_display()
         case _:

@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 from ssl import SSLSocket
 import tempfile
-from typing import Callable, Self, Tuple
+from typing import Any, Callable, Self, Tuple
 
 from bank import client
 from bank.paths import Paths
@@ -54,21 +54,21 @@ class BankServerBuilder:
 
 
 class ATMPlanner:
-    _pending: None | Callable[[SSLSocket, Paths], None] = None
+    _pending: None | Callable[[SSLSocket, Paths], Any] = None
     _paths: Paths
 
     def __init__(self, card_file: Path, auth_file: Path):
         bank_cert_path, client_cert_path = split_auth_file(auth_file)
         self._paths = Paths(card_file, bank_cert_path, client_cert_path)
 
-    def plan_new(self, amt: str):
-        self._pending = client.New(amt)
+    def plan_new(self, amt: str, account: str):
+        self._pending = client.New(amt, account)
 
-    def plan_deposit(self, amt: str):
-        self._pending = client.Deposit(amt)
+    def plan_deposit(self, amt: str, acc: str):
+        self._pending = client.Deposit(amt, acc)
 
-    def plan_withdraw(self, amt: str):
-        self._pending = client.Withdraw(amt)
+    def plan_withdraw(self, amt: str, acc: str):
+        self._pending = client.Withdraw(amt, acc)
 
     def plan_display(self):
         self._pending = client.Display()
@@ -78,12 +78,13 @@ class ATMPlanner:
             if self._pending is None:
                 raise ValueError("ATMPlanner unready for execution.")
 
-            self._pending(
+            v = self._pending(
                 conn.setup(
                     our_cert=self._paths.client_cert, bank_cert=self._paths.bank_cert
                 ),
                 self._paths,
             )
+            print(json.dumps(v))
         finally:
             # Since the CA is so short-lived, it's not a big deal to keep these.
             # Nevertheless, let's try to clean up:
