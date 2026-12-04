@@ -25,7 +25,7 @@ class Conn:
 
         sock.do_handshake(block=True)
         sock.setblocking(True)
-        sock.settimeout(5)
+        sock.settimeout(10)
 
         return sock
 

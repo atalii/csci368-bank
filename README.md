@@ -20,4 +20,4 @@ The bank program runs an ephemeral CA and, using this CA, generates a certificat
 
 At the layer above TLS, the client (ATM) sends an RPC call as a JSON object to the server, and the server responds. The connection is then terminated. This JSON object has an additional "padding" entry of random length to prevent an eavesdropper from being able to detect the kind of payload. (Grace suggested to me that the stream cipher in TLS will already do this, but I'm not confident enough to rely on this.) All of this implementation is standard, modulo the RPC protocol. I'd have used protobufs if I felt that such an external library would be allowed, since this would provide codegen obviating most of the assignment. Instead, I implemented a reflection-based RPC layer such that the server can register functions to be called, the arguments of which are detected from type annotations.
 
-A timeout on the bank (TODO) prevents clients from preventing other clients from connecting.
+A timeout on the bank prevents clients from preventing other clients from connecting.
