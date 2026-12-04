@@ -12,7 +12,7 @@ Note that the automated tests (run with `pytest`) don't work.
 
 ## Violating the (Spirit of the) Spec
 
-Account names are stored, but never read. Keys identify accounts uniquely. Also, on principle, I don't enforce any limitations on the file path in excess of what the filesystem itself does.
+Account names are stored, but never read. Keys identify accounts uniquely. Also, on principle, I don't enforce any limitations on the file path in excess of what the filesystem itself does, nor do I enforce any limitations on the host addresses.
 
 ## Design
 
